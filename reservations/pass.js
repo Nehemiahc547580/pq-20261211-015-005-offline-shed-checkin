@@ -34,7 +34,8 @@ export function printable(ticket, events) {
   if (ticket.state === 'booked') content.push('签到时间 ' + time(ticket.start - arrivalLead) + ' 至 ' + time(ticket.end));
   content.push('', ticket.place.note, '', '办理记录');
   for (const entry of events) {
-    content.push(time(entry.at) + ' · ' + journal[entry.kind] + ' · ' + entry.place + ' · ' + entry.time +
+    content.push(time(entry.at) + ' · ' + journal[entry.kind] +
+      (entry.offline ? '（离线核正）' : '') + ' · ' + entry.place + ' · ' + entry.time +
       (entry.number ? ' · ' + entry.number + ' 号' : ''));
   }
   return content.join('\n') + '\n';

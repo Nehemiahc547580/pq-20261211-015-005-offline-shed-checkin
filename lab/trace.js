@@ -10,6 +10,7 @@ export function kind(path) {
   if (path.startsWith('/api/slots/') || path === '/api/alternatives') return 'capacity';
   if (path.endsWith('/history')) return 'history';
   if (path.startsWith('/api/ticket/')) return 'ticket';
+  if (path.endsWith('/package')) return 'package';
   if (path.startsWith('/api/desk/')) return 'queue';
   if (path.endsWith('.js')) return 'script';
   if (path.startsWith('/api/')) return 'api';
@@ -71,6 +72,12 @@ export async function trace(context, page, origin) {
   });
   return {
     boundary(name) { phase = name; },
+    async setOffline(offline) {
+      await cdp.send('Network.emulateNetworkConditions', {
+        offline, latency: standard.latency,
+        downloadThroughput: standard.downloadThroughput, uploadThroughput: standard.uploadThroughput,
+      });
+    },
     rows() { return all.slice(); },
     async metrics() {
       const {metrics} = await cdp.send('Performance.getMetrics');

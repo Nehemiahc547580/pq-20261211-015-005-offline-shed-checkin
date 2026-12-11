@@ -6,6 +6,7 @@ import {enter, queue} from '../reservations/door.js';
 import {register, brief} from '../station/report.js';
 import {alternatives} from '../station/suggest.js';
 import {arrival, printable} from '../reservations/pass.js';
+import {buildKit, publicKit, reconcileBatch} from '../reservations/verify.js';
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -23,6 +24,7 @@ export function visits(path) {
     CREATE TABLE IF NOT EXISTS clock (id INTEGER PRIMARY KEY, minute INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS tickets (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, input TEXT NOT NULL, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS packages (id TEXT PRIMARY KEY, value TEXT NOT NULL);
   `);
   db.prepare('INSERT OR IGNORE INTO clock VALUES (1,?)').run(initialTime);
   const moment = db.prepare('SELECT minute FROM clock WHERE id=1');
@@ -33,7 +35,11 @@ export function visits(path) {
   const append = db.prepare('INSERT INTO tickets VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
   const received = db.prepare('SELECT input,value FROM messages WHERE id=?');
   const save = db.prepare('INSERT INTO messages VALUES (?,?,?)');
+  const findKit = db.prepare('SELECT value FROM packages WHERE id=?');
+  const listKits = db.prepare('SELECT id,value FROM packages');
+  const storeKit = db.prepare('INSERT INTO packages VALUES (?,?)');
   const tickets = () => all.all().map(parse);
+  const kitMap = () => new Map(listKits.all().map(row => [row.id, JSON.parse(row.value)]));
 
   function ticket(key) {
     const row = find.get(tracking(key));
@@ -54,11 +60,17 @@ export function visits(path) {
         return {...parse(prior), reused: true};
       }
       let page = null;
+      let reconcile = null;
       const active = now();
       if (command === 'advance') {
         const next = minute(input.minute);
         must(next > active, 'clock_reverse', '演示时间只能向后推进');
         moveClock.run(next);
+      } else if (command === 'reconcile') {
+        const packs = kitMap();
+        const batch = reconcileBatch(input, packs, tickets());
+        for (const record of batch.changed) append.run(record.key, JSON.stringify(record));
+        reconcile = batch.results;
       } else {
         const all = tickets();
         let record;
@@ -71,7 +83,7 @@ export function visits(path) {
         append.run(record.key, JSON.stringify(record));
         page = present(record, active);
       }
-      const result = {operation: command, now: now(), ticket: page};
+      const result = {operation: command, now: now(), ticket: page, reconcile};
       save.run(id, intent, JSON.stringify(result));
       db.exec('COMMIT');
       return {...result, reused: false};
@@ -84,6 +96,12 @@ export function visits(path) {
   return {
     submit,
     board: () => board(now()),
+    kit: id => {
+      const kit = buildKit(id, tickets(), now());
+      storeKit.run(kit.id, JSON.stringify(kit));
+      return publicKit(kit);
+    },
+    packageForTest: id => parse(findKit.get(id)),
     options: (id, search) => showOptions(id, search, tickets(), now()),
     read: key => present(ticket(key), now()),
     history: key => history(ticket(key)),

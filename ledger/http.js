@@ -87,8 +87,8 @@ function get(url, model) {
     if (mode === 'arrival') return model.arrival(code);
     return model.read(code);
   }
-  const desk = path.match(/^\/api\/desk\/([a-z]+)$/u);
-  if (desk) return model.door(desk[1]);
+  const desk = path.match(/^\/api\/desk\/([a-z]+)(?:\/(package))?$/u);
+  if (desk) return desk[2] ? model.kit(desk[1]) : model.door(desk[1]);
   throw new Decision('missing', '没有这个服务地址', 404);
 }
 

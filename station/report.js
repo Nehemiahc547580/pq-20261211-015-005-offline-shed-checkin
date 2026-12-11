@@ -42,7 +42,8 @@ export function brief(place, target, tickets, now, from, through) {
   return {
     at, target, period: span(slotInfo), from: lower, through: upper, total: events.length,
     tally: Object.entries(tally).map(([kind, count]) => ({kind, label: kinds[kind], count})),
-    events: events.map(step => ({at: step.at, kind: step.kind, label: kinds[step.kind], number: step.number})),
+    events: events.map(step => ({at: step.at, kind: step.kind, label: kinds[step.kind],
+      number: step.number, offline: step.offline ?? false})),
   };
 }
 
@@ -54,7 +55,9 @@ export function shiftSheet(site, data, windows, now) {
     '办理记录范围 ' + time(data.from) + '–' + time(data.through),
     '当前人数 ' + entries.join(' · '), '',
     ...data.tally.map(item => item.label + ' ' + item.count), '',
-    ...data.events.map(item => time(item.at) + ' · ' + item.label + (item.number ? ' · ' + item.number + ' 号' : '')),
+    ...data.events.map(item => time(item.at) + ' · ' + item.label +
+      (item.offline ? '（离线核正）' : '') +
+      (item.number ? ' · ' + item.number + ' 号' : '')),
     '',
   ].join('\n');
 }

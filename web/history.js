@@ -9,7 +9,9 @@ export async function history(host, key, signal, back) {
   if (signal.aborted) return;
   const rows = entries.map(item => el('li', {},
     h(3, events[item.kind], {'data-history-event': item.kind}),
-    p('办理 ' + hour(item.at) + ' · ' + item.place),
+    p('办理 ' + hour(item.at) + ' · ' + item.place +
+      (item.offline ? ' · 离线核正' : ''),
+    {'data-history-offline': item.offline ? '1' : false}),
     p('服务时段 ' + item.time + (item.number ? ' · 排队号 ' + item.number : ''), {class: 'muted'})));
   host.replaceChildren(panel(h(2, '预约办理记录'),
     el('ol', {class: 'timeline'}, ...rows), group(button('返回预约卡', () => back(key), {class: 'alt'}))));
